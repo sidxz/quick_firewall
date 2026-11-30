@@ -27,10 +27,11 @@ Tested on:
 
 ## Resources
 
-This cookbook comes with four resources:
+This cookbook comes with five resources:
 - firewall_install
 - firewall_open_port
 - firewall_open_service
+- firewall_allow_protocol
 - firewall_zone
 
 
@@ -99,6 +100,32 @@ end
 where
 * __service_name__ is the service that is required to be open. Examples ssh, https, ldap etc
 * __ufw_port_track__ (Debian ONLY) Ignored in RHEL, is the port of the corresponding service. 22 for SSH etc.
+* __zone__ The firewall zone to use. Note RHEL Family only, will be ignored in Debian
+
+### Allowing a protocol without ports
+Some IP protocols have no ports, for example ESP (IPsec, used by Docker Swarm encrypted overlay networks), AH or GRE.
+Example to allow ESP from one host.
+```
+firewall_allow_protocol 'esp' do
+  source '10.0.0.5'
+  comment 'docker swarm encrypted overlay'
+end
+```
+
+Resource Definition:
+```
+firewall_allow_protocol  'name' do
+  protocol            String   # defaults to the name
+  source              String
+  comment             String
+  zone                String
+  action              Symbol
+end
+```
+where
+* __protocol__ is the IP protocol to allow, e.g. esp, ah, gre
+* __source__ An IP or a subnet from where the protocol is allowed. Leave empty to allow from anywhere. On RHEL a source uses a firewalld rich rule.
+* __comment__ (Debian ONLY) Comment to add on UFW
 * __zone__ The firewall zone to use. Note RHEL Family only, will be ignored in Debian
 
 ### Creating a firewalld zone
