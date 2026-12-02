@@ -69,15 +69,29 @@ firewall_open_port  'name' do
   port                Integer
   protocol            String
   source              String
-  zone                TrueClass, FalseClass
+  interface           String
+  zone                String
   action              Symbol
 end
 ```
 where
 * __port__ is the port that is required to be open
 * __protocol__ is the protocol that the port uses, generally, tcp or udp
-* __source__ An IP or a subnet from where the request will be allowed. Debian family only will be ignored in RHEL.
+* __source__ An IP or a subnet from where the request will be allowed. Debian family only will be ignored in RHEL. Give a subnet by its network address (`10.0.0.0/24`, not `10.0.0.5/24`): ufw rewrites it otherwise, and the rule is then re-applied on every Chef run.
+* __interface__ Only allow traffic arriving on this interface, e.g. `docker_gwbridge`. Debian family only; on RHEL the run fails rather than opening the port on every interface (put the interface in a zone and use __zone__ there).
 * __zone__ The firewall zone to use. Note RHEL Family only, will be ignored in Debian
+
+On ufw the resource is idempotent: it skips the rule when `ufw status` already lists the same port, protocol, interface and source.
+
+Example: let containers on a Docker Swarm node reach a port published on the host's own IP (hairpin). Docker doesn't forward traffic coming from `docker_gwbridge`, so ufw's default deny drops it.
+```
+firewall_open_port 'gwbridge-hairpin-443' do
+  port 443
+  protocol 'tcp'
+  source '172.18.0.0/16'
+  interface 'docker_gwbridge'
+end
+```
 
 ### Opening a service
 Though we recommend to use the `firewall_open_port` resource, services can be opened by this resource.
