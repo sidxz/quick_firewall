@@ -47,6 +47,71 @@ describe 'firewall_open_port' do
     end
   end
 
+  context 'deleting the global rule' do
+    recipe do
+      firewall_open_port '2377' do
+        port 2377
+        protocol 'tcp'
+        action :delete
+      end
+    end
+
+    guard = "ufw status | grep -E '^2377/tcp +ALLOW +Anywhere( |$)' >/dev/null"
+
+    it 'deletes it with the same spec it was added with' do
+      stub_command(guard).and_return(true)
+      expect(chef_run).to run_execute('ufw-close-2377').with(command: 'ufw delete allow proto tcp to any port 2377')
+    end
+
+    it 'does nothing once it is gone' do
+      stub_command(guard).and_return(false)
+      expect(chef_run).to_not run_execute('ufw-close-2377')
+    end
+  end
+
+  context 'on firewalld' do
+    platform 'centos', '8'
+
+    before do
+      stub_command('systemctl status firewalld | grep "active (running)"').and_return(true)
+      stub_command('firewall-cmd --list-ports --zone=public | grep -w 2377/tcp').and_return(false)
+    end
+
+    context 'create' do
+      recipe do
+        firewall_open_port '2377' do
+          port 2377
+          protocol 'tcp'
+          zone 'public'
+        end
+      end
+
+      it 'adds the port to the zone' do
+        expect(chef_run).to run_execute('firewalld-open-2377').with(
+          command: 'firewall-cmd --add-port=2377/tcp --zone=public --permanent && firewall-cmd --reload'
+        )
+      end
+    end
+
+    context 'delete' do
+      recipe do
+        firewall_open_port '2377' do
+          port 2377
+          protocol 'tcp'
+          zone 'public'
+          action :delete
+        end
+      end
+
+      it 'removes the port from the zone when it is listed' do
+        stub_command('firewall-cmd --list-ports --zone=public | grep -w 2377/tcp').and_return(true)
+        expect(chef_run).to run_execute('firewalld-close-2377').with(
+          command: 'firewall-cmd --remove-port=2377/tcp --zone=public --permanent && firewall-cmd --reload'
+        )
+      end
+    end
+  end
+
   context 'with an interface on firewalld' do
     platform 'centos', '8'
 

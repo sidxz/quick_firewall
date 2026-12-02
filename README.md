@@ -85,6 +85,21 @@ where
 
 On ufw the resource is idempotent: it skips the rule when `ufw status` already lists the same port, protocol, interface and source.
 
+Actions: `:create` (default) and `:delete`. `:delete` removes the rule that `:create` with the same properties adds, and does nothing when it isn't there; rules for the same port from another source or interface stay. Example: allow a port from one peer only, replacing the rule from anywhere (add the new rule first, so the peer never loses access):
+```
+firewall_open_port '2377-from-peer' do
+  port 2377
+  protocol 'tcp'
+  source '10.0.0.5'
+end
+
+firewall_open_port '2377' do
+  port 2377
+  protocol 'tcp'
+  action :delete
+end
+```
+
 Example: let containers on a Docker Swarm node reach a port published on the host's own IP (hairpin). Docker doesn't forward traffic coming from `docker_gwbridge`, so ufw's default deny drops it.
 ```
 firewall_open_port 'gwbridge-hairpin-443' do
